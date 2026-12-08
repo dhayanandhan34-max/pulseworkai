@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PulseWorks CORS test</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; line-height: 1.5; }
+    button { padding: 10px 16px; font-size: 16px; cursor: pointer; }
+    pre { background: #f4f4f4; padding: 12px; border-radius: 6px; white-space: pre-wrap; }
+    .bad { color: #b3261e; } .good { color: #1b7f3a; }
+  </style>
+</head>
+<body>
+  <h1>CORS test (Task 8)</h1>
+  <p>Double-click this file to open it. A page opened from a file has the origin <code>null</code>, which is
+     <strong>not</strong> the allowed frontend address, so the browser must block the call to the API.</p>
+  <p>Make sure the backend is running on <code>http://localhost:5000</code>, then press the button.</p>
+  <button id="go">Call http://localhost:5000/api/health from this page</button>
+  <pre id="out">Waiting…</pre>
+  <p>To see the <em>allowed</em> case, use the real frontend at <code>http://localhost:5173</code>. Its calls work
+     because that address is in <code>CLIENT_URL</code>. Also open the browser console (F12) to read the CORS message.</p>
+  <script>
+    const out = document.getElementById("out");
+    document.getElementById("go").onclick = async () => {
+      out.className = ""; out.textContent = "Calling…";
+      try {
+        const r = await fetch("http://localhost:5000/api/health");
+        out.className = "good"; out.textContent = "Allowed. Status " + r.status + "\n" + (await r.text());
+      } catch (e) {
+        out.className = "bad";
+        out.textContent = "BLOCKED by CORS (this is the correct result for an unauthorized origin).\n" + e.message;
+      }
+    };
+  </script>
+</body>
+</html>
