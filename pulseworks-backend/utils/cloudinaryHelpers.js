@@ -1,6 +1,7 @@
 import { v2 as cloudinary } from "cloudinary";
 import { configureCloudinary, cloudinaryReady } from "../config/cloudinary.js";
 import HttpError from "./HttpError.js";
+import logger from "../config/logger.js";
 
 export const AVATAR_LOOK = [{ width: 300, height: 300, crop: "fill", gravity: "auto" }, { quality: "auto" }];
 export const PICTURE_LOOK = [{ width: 1400, crop: "limit" }, { quality: "auto" }];
@@ -23,5 +24,5 @@ export async function deleteImage(publicId) {
   if (!publicId || !cloudinaryReady()) return;
   configureCloudinary();
   try { await cloudinary.uploader.destroy(publicId, { resource_type: "image" }); }
-  catch (e) { console.warn("Could not delete the picture from Cloudinary:", e.message); }
+  catch (e) { logger.warn("Could not delete picture from Cloudinary", { publicId, error: e.message }); }
 }

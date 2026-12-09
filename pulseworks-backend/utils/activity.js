@@ -2,6 +2,7 @@ import Activity from "../models/Activity.js";
 import User from "../models/User.js";
 import Team from "../models/Team.js";
 import { emitToRooms, emitToUsers } from "../socket.js";
+import logger from "../config/logger.js";
 
 const str = (v) => String(v?._id ?? v ?? "");
 
@@ -28,7 +29,7 @@ export async function logActivity({ type, message, actor, recipients = [], team 
     if (ids.length) emitToUsers(ids, "notification", payload);
     emitToRooms([`user:${actor.id}`, "role:admin"], "activity", payload);
     return doc;
-  } catch (e) { console.error("Could not record activity:", e.message); return null; }
+  } catch (e) { logger.error("Could not record activity", { error: e.message }); return null; }
 }
 
 export const shapeActivity = (a, meId) => ({

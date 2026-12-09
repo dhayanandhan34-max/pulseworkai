@@ -2,6 +2,7 @@ import { Server } from "socket.io";
 import cookie from "cookie";
 import Team from "./models/Team.js";
 import { COOKIE_NAME, userFromToken } from "./middleware/auth.js";
+import logger from "./config/logger.js";
 
 let io = null;
 
@@ -26,6 +27,8 @@ export function initSocket(httpServer, origins) {
     socket.join(`role:${u.role}`);
     const teams = await Team.find({ $or: [{ members: u.id }, { leader: u.id }] }, "_id");
     teams.forEach((t) => socket.join(`team:${t.id}`));
+    logger.info("Socket connected", { userId: u.id, role: u.role });
+    socket.on("disconnect", (reason) => logger.info("Socket disconnected", { userId: u.id, reason }));
   });
   return io;
 }

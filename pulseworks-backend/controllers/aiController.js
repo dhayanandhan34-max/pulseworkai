@@ -9,6 +9,7 @@ import { generateText } from "../utils/geminiClient.js";
 import { aiLimits, aiReady } from "../config/gemini.js";
 import { AI_INPUT, AI_OUTPUT, cleanInput, cleanOutput, cleanOutputLine, detectInjection } from "../utils/aiSafety.js";
 import { addTokens, tokenBudget } from "../middleware/aiGuard.js";
+import logger from "../config/logger.js";
 
 const sha = (s) => crypto.createHash("sha1").update(s).digest("hex");
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -163,7 +164,7 @@ export const chat = asyncHandler(async (req, res) => {
   const message = cleanInput(body.message, AI_INPUT.message);
   if (!message) throw new HttpError(400, "Type a question first.");
   if (detectInjection(message)) {
-    console.warn(`AI: blocked a suspicious question from user ${req.user.id}`);
+    logger.warn("AI: blocked suspicious chat question", { userId: req.user.id });
     throw new HttpError(400, REFUSE);
   }
   // The browser sends the old messages, so they are untrusted too. Suspicious ones are dropped, the rest are cleaned.
@@ -211,7 +212,7 @@ export const summarizeText = asyncHandler(async (req, res) => {
   const title = safeField(body.title, AI_INPUT.title);
   if (!description) throw new HttpError(400, "Please enter a task description to summarize.");
   if (detectInjection(description) || (title && detectInjection(title))) {
-    console.warn(`AI: blocked a suspicious summarize input from user ${req.user.id}`);
+    logger.warn("AI: blocked suspicious summarize input", { userId: req.user.id });
     throw new HttpError(400, REFUSE);
   }
   const prompt = `<task>

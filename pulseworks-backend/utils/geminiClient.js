@@ -1,5 +1,6 @@
 import { aiReady, geminiConfig } from "../config/gemini.js";
 import HttpError from "./HttpError.js";
+import logger from "../config/logger.js";
 
 // Calls Google's generateContent API and returns { text, model }.
 // Errors are turned into short, safe messages. Google's raw error text and the API key never reach the user.
@@ -42,7 +43,7 @@ export async function generateText({ system, prompt, maxOutputTokens = 400 }) {
 
     // Log the real reason for the developer (first 300 characters, never the key)
     const detail = (await res.text().catch(() => "")).slice(0, 300);
-    console.warn(`Gemini ${model} answered ${res.status}: ${detail}`);
+    logger.warn(`Gemini ${model} answered ${res.status}`, { model, status: res.status, detail });
 
     if (res.status === 404) { lastError = new HttpError(502, "The AI model name is not available. Check GEMINI_MODEL in .env."); continue; }
     if (res.status === 429 || res.status === 503) { lastError = new HttpError(503, "The AI service is busy right now. Please try again in a minute."); continue; }

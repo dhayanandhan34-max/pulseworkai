@@ -5,6 +5,7 @@ import Team from "../models/Team.js";
 import Project from "../models/Project.js";
 import Activity from "../models/Activity.js";
 import { deleteImage } from "./cloudinaryHelpers.js";
+import logger from "../config/logger.js";
 
 const inDays = (n) => {
   const d = new Date(Date.now() + n * 86400000);
@@ -60,6 +61,6 @@ export async function seedIfEmpty() {
   if (process.env.SEED_DEMO === "false") return;
   if ((await User.countDocuments()) === 0) {
     await seedSampleData();
-    console.log(`Demo accounts created (password ${DEMO_PASSWORD}): admin@pulseworks.io, manager@pulseworks.io, employee@pulseworks.io`);
+    logger.info(`Demo accounts created (password ${DEMO_PASSWORD}): admin@pulseworks.io, manager@pulseworks.io, employee@pulseworks.io`);
   }
 }
