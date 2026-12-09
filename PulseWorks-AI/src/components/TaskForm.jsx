@@ -27,10 +27,19 @@ export default function TaskForm({ defaultValues = empty, currentPicture = "", o
   const [writing, setWriting] = useState(false);
   const [aiError, setAiError] = useState("");
   const { left: wait, fromError } = useCooldown();
-  const { register, handleSubmit, reset, getValues, setValue, formState: { errors, isSubmitting } } = useForm({
+  const { register, handleSubmit, reset, getValues, setValue, watch, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(schema),
     defaultValues,
   });
+
+  const selectedProjectId = watch("projectId");
+  const assignablePeople = useMemo(() => {
+    if (!selectedProjectId) return people;
+    const proj = projects.find((p) => p.id === selectedProjectId);
+    if (!proj?.teams?.length) return people;
+    const allowed = new Set(proj.teams.flatMap((t) => [t.leader, ...(t.members || [])].filter(Boolean).map((id) => String(id))));
+    return people.filter((p) => allowed.has(p.id) || p.id === defaultValues?.assigneeId);
+  }, [people, projects, selectedProjectId, defaultValues?.assigneeId]);
 
   // "Write it for me": the AI drafts a description from the title. The person can still edit it.
   const writeWithAi = async () => {
@@ -71,9 +80,10 @@ export default function TaskForm({ defaultValues = empty, currentPicture = "", o
           <FormField id="assigneeId" label="Assigned to" error={errors.assigneeId?.message}>
             <Select id="assigneeId" aria-invalid={!!errors.assigneeId} {...register("assigneeId")}>
               <option value="">Choose a person</option>
-              {people.map((e) => <option key={e.id} value={e.id}>{e.fullName} ({e.role})</option>)}
+              {assignablePeople.map((e) => <option key={e.id} value={e.id}>{e.fullName} ({e.role})</option>)}
             </Select>
             {people.length === 0 && <p className="text-sm text-ink/60">Nobody to choose yet. <Link to="/app/accounts" className="font-semibold text-brand underline">Add users first</Link>.</p>}
+            {people.length > 0 && assignablePeople.length === 0 && <p className="text-sm text-ink/60">This project's teams have no members yet. Add members to the project's team first.</p>}
           </FormField>
           <FormField id="projectId" label="Project (optional)" error={errors.projectId?.message}>
             <Select id="projectId" {...register("projectId")}>

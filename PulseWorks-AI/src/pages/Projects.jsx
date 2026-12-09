@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import FormField from "@/components/FormField";
@@ -11,8 +13,8 @@ import * as projectApi from "@/services/projectService";
 import * as teamApi from "@/services/teamService";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
-import { PROJECT_STATUSES } from "@/lib/schemas";
-import { isRealDate, todayISO } from "@/lib/utils";
+import { PROJECT_STATUSES, projectSchema } from "@/lib/schemas";
+import { todayISO } from "@/lib/utils";
 
 const statusBadge = { Planning: "neutral", Active: "good", "On Hold": "warn", Completed: "good" };
 
@@ -21,50 +23,61 @@ export function ProgressBar({ value }) {
 }
 
 function ProjectForm({ project, teams, managers, isAdmin, onSave, onCancel }) {
-  const [v, setV] = useState({
-    name: project?.name ?? "", description: project?.description ?? "", startDate: project?.startDate ?? todayISO(), endDate: project?.endDate ?? "",
-    status: project?.status ?? "Planning", manager: project?.manager?.id ?? "", teams: project?.teams?.map((t) => t.id) ?? [],
+  const { register, handleSubmit, watch, setValue, setError, formState: { errors, isSubmitting } } = useForm({
+    resolver: zodResolver(projectSchema),
+    defaultValues: {
+      name: project?.name ?? "",
+      description: project?.description ?? "",
+      startDate: project?.startDate ?? todayISO(),
+      endDate: project?.endDate ?? "",
+      status: project?.status ?? "Planning",
+      manager: project?.manager?.id ?? "",
+      teams: project?.teams?.map((t) => t.id) ?? [],
+    },
   });
-  const [errs, setErrs] = useState({});
-  const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
-  const toggleTeam = (id) => setV({ ...v, teams: v.teams.includes(id) ? v.teams.filter((t) => t !== id) : [...v.teams, id] });
+  const selectedTeams = watch("teams") || [];
+  const toggleTeam = (id) => {
+    const next = selectedTeams.includes(id) ? selectedTeams.filter((t) => t !== id) : [...selectedTeams, id];
+    setValue("teams", next, { shouldDirty: true });
+  };
 
-  const submit = async (e) => {
-    e.preventDefault();
-    const x = {};
-    if (v.name.trim().length < 2) x.name = "Project name needs at least 2 characters";
-    if (!isRealDate(v.startDate)) x.startDate = "Pick a start date";
-    if (!isRealDate(v.endDate)) x.endDate = "Pick an end date";
-    else if (isRealDate(v.startDate) && v.endDate < v.startDate) x.endDate = "The end date must be after the start date";
-    setErrs(x);
-    if (Object.keys(x).length) return;
-    setBusy(true);
-    try { await onSave({ name: v.name.trim(), description: v.description.trim(), startDate: v.startDate, endDate: v.endDate, status: v.status, teams: v.teams, ...(isAdmin ? { manager: v.manager || null } : {}) }); }
-    catch (err) { setErrs({ root: err.friendlyMessage }); setBusy(false); }
+  const submit = async (v) => {
+    try {
+      await onSave({
+        name: v.name.trim(),
+        description: (v.description || "").trim(),
+        startDate: v.startDate,
+        endDate: v.endDate,
+        status: v.status,
+        teams: v.teams || [],
+        ...(isAdmin ? { manager: v.manager || null } : {}),
+      });
+    } catch (err) {
+      setError("root", { message: err.friendlyMessage || "Could not save project" });
+    }
   };
 
   return (
     <Card className="mb-6">
       <CardHeader><CardTitle className="text-xl">{project ? `Edit ${project.name}` : "New project"}</CardTitle></CardHeader>
-      <form onSubmit={submit} noValidate>
+      <form onSubmit={handleSubmit(submit)} noValidate>
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          <FormField id="p-name" label="Project name" error={errs.name}><Input id="p-name" value={v.name} onChange={set("name")} /></FormField>
-          <FormField id="p-status" label="Status"><Select id="p-status" value={v.status} onChange={set("status")}>{PROJECT_STATUSES.map((s) => <option key={s}>{s}</option>)}</Select></FormField>
-          <FormField id="p-start" label="Start date" error={errs.startDate}><Input id="p-start" type="date" value={v.startDate} onChange={set("startDate")} /></FormField>
-          <FormField id="p-end" label="End date" error={errs.endDate}><Input id="p-end" type="date" value={v.endDate} onChange={set("endDate")} /></FormField>
-          {isAdmin && <FormField id="p-manager" label="Project manager"><Select id="p-manager" value={v.manager} onChange={set("manager")}><option value="">No manager yet</option>{managers.map((m) => <option key={m.id} value={m.id}>{m.fullName}</option>)}</Select></FormField>}
-          <div className="sm:col-span-2"><FormField id="p-desc" label="Description"><Textarea id="p-desc" value={v.description} onChange={set("description")} /></FormField></div>
+          <FormField id="p-name" label="Project name" error={errors.name?.message}><Input id="p-name" aria-invalid={!!errors.name} {...register("name")} /></FormField>
+          <FormField id="p-status" label="Status" error={errors.status?.message}><Select id="p-status" {...register("status")}>{PROJECT_STATUSES.map((s) => <option key={s}>{s}</option>)}</Select></FormField>
+          <FormField id="p-start" label="Start date" error={errors.startDate?.message}><Input id="p-start" type="date" aria-invalid={!!errors.startDate} {...register("startDate")} /></FormField>
+          <FormField id="p-end" label="End date" error={errors.endDate?.message}><Input id="p-end" type="date" aria-invalid={!!errors.endDate} {...register("endDate")} /></FormField>
+          {isAdmin && <FormField id="p-manager" label="Project manager"><Select id="p-manager" {...register("manager")}><option value="">No manager yet</option>{managers.map((m) => <option key={m.id} value={m.id}>{m.fullName}</option>)}</Select></FormField>}
+          <div className="sm:col-span-2"><FormField id="p-desc" label="Description" error={errors.description?.message}><Textarea id="p-desc" aria-invalid={!!errors.description} {...register("description")} /></FormField></div>
           <fieldset className="sm:col-span-2">
             <legend className="mb-1.5 text-sm font-medium">Teams on this project</legend>
             {teams.length === 0 ? <p className="text-sm text-ink/55">No teams exist yet.</p> : <div className="flex flex-wrap gap-2">{teams.map((t) => (
-              <label key={t.id} className={`cursor-pointer rounded-full border px-3 py-1 text-sm ${v.teams.includes(t.id) ? "border-brand bg-brand-tint font-semibold text-brand-deep" : "border-line bg-white text-ink/70"}`}>
-                <input type="checkbox" className="sr-only" checked={v.teams.includes(t.id)} onChange={() => toggleTeam(t.id)} /> {t.name}
+              <label key={t.id} className={`cursor-pointer rounded-full border px-3 py-1 text-sm ${selectedTeams.includes(t.id) ? "border-brand bg-brand-tint font-semibold text-brand-deep" : "border-line bg-white text-ink/70"}`}>
+                <input type="checkbox" className="sr-only" checked={selectedTeams.includes(t.id)} onChange={() => toggleTeam(t.id)} /> {t.name}
               </label>))}</div>}
           </fieldset>
-          {errs.root && <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger sm:col-span-2">{errs.root}</p>}
+          {errors.root && <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger sm:col-span-2">{errors.root.message}</p>}
         </CardContent>
-        <CardFooter className="gap-3"><Button type="submit" variant="accent" disabled={busy}>{busy ? "Saving…" : "Save project"}</Button><Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button></CardFooter>
+        <CardFooter className="gap-3"><Button type="submit" variant="accent" disabled={isSubmitting}>{isSubmitting ? "Saving…" : "Save project"}</Button><Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button></CardFooter>
       </form>
     </Card>
   );
@@ -102,7 +115,7 @@ export default function Projects() {
     try { await projectApi.deleteProject(toDelete.id); notify("Project deleted"); reloadQuiet(); load(); } catch (e) { notify(e.friendlyMessage); }
     setToDelete(null);
   };
-  const mayEdit = (p) => isAdmin || (canManage && p.manager?.id === user.id);
+  const mayEdit = (p) => isAdmin || (canManage && (p.manager?.id === user.id || p.createdBy === user.id));
 
   return (
     <div>

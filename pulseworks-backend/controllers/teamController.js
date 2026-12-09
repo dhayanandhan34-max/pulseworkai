@@ -4,7 +4,7 @@ import User from "../models/User.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import HttpError from "../utils/HttpError.js";
 import { logActivity } from "../utils/activity.js";
-import { joinTeamRoom, leaveTeamRoom } from "../socket.js";
+import { deleteTeamRoom, joinTeamRoom, leaveTeamRoom } from "../socket.js";
 import { memberSchema, teamSchema } from "../validators/schemas.js";
 
 const POP = [{ path: "leader", select: "fullName email avatarUrl role" }, { path: "members", select: "fullName email avatarUrl role isActive" }];
@@ -98,6 +98,7 @@ export const deleteTeam = asyncHandler(async (req, res) => {
   if (await Project.exists({ teams: team._id })) throw new HttpError(409, "This team is used by a project. Remove it from the project first.");
   const before = audience(team);
   await team.deleteOne();
+  deleteTeamRoom(team.id);
   await logActivity({ type: "team.updated", message: `${req.user.fullName} deleted the team "${team.name}"`, actor: req.user, recipients: before, entity: "team", entityId: team.id });
   res.json({ message: "Team deleted." });
 });

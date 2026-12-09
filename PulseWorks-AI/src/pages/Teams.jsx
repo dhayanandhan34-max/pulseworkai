@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Crown, Eye, FolderKanban, Plus, Trash2, UserMinus, UserPlus, Users } from "lucide-react";
 import Avatar from "@/components/Avatar";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -11,34 +13,32 @@ import { Input, Select } from "@/components/ui/input";
 import * as teamApi from "@/services/teamService";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
-import { ROLE_LABEL } from "@/lib/schemas";
+import { ROLE_LABEL, teamSchema } from "@/lib/schemas";
 
 function TeamForm({ team, people, onSave, onCancel }) {
-  const [v, setV] = useState({ name: team?.name ?? "", description: team?.description ?? "", leader: team?.leader?.id ?? "" });
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  const submit = async (e) => {
-    e.preventDefault();
-    if (v.name.trim().length < 2) return setErr("Team name needs at least 2 characters");
-    setBusy(true); setErr("");
-    try { await onSave({ name: v.name.trim(), description: v.description.trim(), leader: v.leader || null }); }
-    catch (x) { setErr(x.friendlyMessage); setBusy(false); }
+  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
+    resolver: zodResolver(teamSchema),
+    defaultValues: { name: team?.name ?? "", description: team?.description ?? "", leader: team?.leader?.id ?? "" },
+  });
+  const submit = async (v) => {
+    try { await onSave({ name: v.name.trim(), description: (v.description || "").trim(), leader: v.leader || null }); }
+    catch (x) { setError("root", { message: x.friendlyMessage || "Could not save team" }); }
   };
   return (
     <Card className="mb-6">
       <CardHeader><CardTitle className="text-xl">{team ? `Edit ${team.name}` : "New team"}</CardTitle></CardHeader>
-      <form onSubmit={submit} noValidate>
+      <form onSubmit={handleSubmit(submit)} noValidate>
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          <FormField id="t-name" label="Team name"><Input id="t-name" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></FormField>
-          <FormField id="t-leader" label="Team leader">
-            <Select id="t-leader" value={v.leader} onChange={(e) => setV({ ...v, leader: e.target.value })}>
+          <FormField id="t-name" label="Team name" error={errors.name?.message}><Input id="t-name" aria-invalid={!!errors.name} {...register("name")} /></FormField>
+          <FormField id="t-leader" label="Team leader" error={errors.leader?.message}>
+            <Select id="t-leader" {...register("leader")}>
               <option value="">No leader yet</option>{people.map((p) => <option key={p.id} value={p.id}>{p.fullName} ({ROLE_LABEL[p.role]})</option>)}
             </Select>
           </FormField>
-          <div className="sm:col-span-2"><FormField id="t-desc" label="Description"><Input id="t-desc" value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} /></FormField></div>
-          {err && <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger sm:col-span-2">{err}</p>}
+          <div className="sm:col-span-2"><FormField id="t-desc" label="Description" error={errors.description?.message}><Input id="t-desc" aria-invalid={!!errors.description} {...register("description")} /></FormField></div>
+          {errors.root && <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger sm:col-span-2">{errors.root.message}</p>}
         </CardContent>
-        <CardFooter className="gap-3"><Button type="submit" variant="accent" disabled={busy}>{busy ? "Saving…" : "Save team"}</Button><Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button></CardFooter>
+        <CardFooter className="gap-3"><Button type="submit" variant="accent" disabled={isSubmitting}>{isSubmitting ? "Saving…" : "Save team"}</Button><Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button></CardFooter>
       </form>
     </Card>
   );

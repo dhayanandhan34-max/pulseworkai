@@ -11,7 +11,9 @@ export function initSocket(httpServer, origins) {
 
   io.use(async (socket, next) => {
     try {
-      const token = cookie.parse(socket.handshake.headers.cookie || "")[COOKIE_NAME];
+      const authHeader = socket.handshake.headers?.authorization || "";
+      const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
+      const token = cookie.parse(socket.handshake.headers.cookie || "")[COOKIE_NAME] || socket.handshake.auth?.token || bearer;
       if (!token) return next(new Error("Not logged in"));
       socket.user = await userFromToken(token);
       next();
@@ -37,3 +39,4 @@ export const disconnectUser = (id) => { if (io) io.in(`user:${id}`).disconnectSo
 // Keep rooms right when someone is added to / removed from a team while online
 export const joinTeamRoom = (userId, teamId) => { if (io) io.in(`user:${userId}`).socketsJoin(`team:${teamId}`); };
 export const leaveTeamRoom = (userId, teamId) => { if (io) io.in(`user:${userId}`).socketsLeave(`team:${teamId}`); };
+export const deleteTeamRoom = (teamId) => { if (io) io.in(`team:${teamId}`).socketsLeave(`team:${teamId}`); };

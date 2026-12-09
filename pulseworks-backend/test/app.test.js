@@ -52,13 +52,25 @@ test("Helmet headers, CORS restriction, Task 8 demo employees, and protected AI 
     const delRes = await fetch(`${baseUrl}/api/demo/employees/${created.id}`, { method: "DELETE" });
     assert.equal(delRes.status, 200);
 
-    // 4. Task 14 /api/ai/summarize requires JWT authentication (401 without token)
-    const aiNoAuth = await fetch(`${baseUrl}/api/ai/summarize`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ description: "Test description" }),
-    });
-    assert.equal(aiNoAuth.status, 401);
+    // 4. Protected routes require JWT authentication (401 without cookie or Bearer token)
+    for (const [method, path] of [
+      ["GET", "/api/auth/me"],
+      ["GET", "/api/users"],
+      ["GET", "/api/teams"],
+      ["GET", "/api/projects"],
+      ["GET", "/api/tasks"],
+      ["GET", "/api/dashboard"],
+      ["GET", "/api/activities"],
+      ["GET", "/api/notifications"],
+      ["POST", "/api/ai/summarize"],
+    ]) {
+      const res = await fetch(`${baseUrl}${path}`, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        ...(method === "POST" ? { body: JSON.stringify({ description: "Test description" }) } : {}),
+      });
+      assert.equal(res.status, 401, `${method} ${path} should return 401 without auth`);
+    }
   } finally {
     await new Promise((r) => server.close(r));
   }

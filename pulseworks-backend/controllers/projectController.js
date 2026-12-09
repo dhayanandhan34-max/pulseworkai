@@ -8,7 +8,7 @@ import { escapeRegex, pageParams, visibleProjectFilter } from "../utils/access.j
 import { logActivity, teamAudience } from "../utils/activity.js";
 import { PROJECT_STATUSES, projectSchema } from "../validators/schemas.js";
 
-const POP = [{ path: "manager", select: "fullName email avatarUrl" }, { path: "teams", select: "name" }];
+const POP = [{ path: "manager", select: "fullName email avatarUrl" }, { path: "teams", select: "name leader members" }];
 const str = (v) => String(v?._id ?? v ?? "");
 
 // Progress = completed tasks / all tasks of the project

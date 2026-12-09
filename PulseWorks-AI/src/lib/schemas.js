@@ -32,3 +32,24 @@ export const makeEmployeeSchema = (otherEmails = []) =>
     department: z.enum(DEPARTMENTS, { errorMap: () => ({ message: "Choose a department" }) }),
     phone: z.string().trim().refine((v) => v === "" || /^[6-9]\d{9}$/.test(v), "Enter a 10-digit mobile number, or leave it empty"),
   });
+
+// Team validation (Task 15: React Hook Form + Zod)
+export const teamSchema = z.object({
+  name: z.string().trim().min(2, "Team name needs at least 2 characters").max(60, "Team name is too long"),
+  description: z.string().trim().max(300, "Description is too long").optional().default(""),
+  leader: z.string().optional().default(""),
+});
+
+// Project validation (Task 15: React Hook Form + Zod)
+export const projectSchema = z.object({
+  name: z.string().trim().min(2, "Project name needs at least 2 characters").max(80, "Project name is too long"),
+  description: z.string().trim().max(500, "Description is too long").optional().default(""),
+  startDate: z.string().min(1, "Pick a start date").refine((d) => isRealDate(d), "Pick a valid start date"),
+  endDate: z.string().min(1, "Pick an end date").refine((d) => isRealDate(d), "Pick a valid end date"),
+  status: z.enum(PROJECT_STATUSES, { errorMap: () => ({ message: "Choose a status" }) }),
+  manager: z.string().optional().default(""),
+  teams: z.array(z.string()).optional().default([]),
+}).refine((p) => !isRealDate(p.startDate) || !isRealDate(p.endDate) || p.endDate >= p.startDate, {
+  message: "The end date must be after the start date",
+  path: ["endDate"],
+});
