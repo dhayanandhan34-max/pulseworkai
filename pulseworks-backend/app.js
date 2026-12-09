@@ -4,6 +4,7 @@ import cors from "cors";
 import mongoose from "mongoose";
 import helmetConfig from "./config/helmetConfig.js";
 import corsConfig from "./config/corsConfig.js";
+import requestLogger from "./middleware/requestLogger.js";
 import sanitize from "./middleware/sanitize.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import { cloudinaryReady } from "./config/cloudinary.js";
@@ -24,6 +25,7 @@ const app = express();
 
 app.use(helmetConfig);                 // 1. security headers on every response
 app.use(cors(corsConfig));             // 2. CORS before the routes
+app.use(requestLogger);                // 3. Winston HTTP request logger
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());               // reads the HttpOnly login cookie
 app.use(sanitize);                     // 3. remove $operators and HTML from the request
