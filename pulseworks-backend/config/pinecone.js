@@ -16,8 +16,13 @@ export async function upsertDocumentVectors(vectors) {
   if (!vectors?.length) return;
   const index = getIndex();
   const batchSize = 50;
-  for (let i = 0; i < vectors.length; i += batchSize) {
-    await index.upsert(vectors.slice(i, i + batchSize));
+  try {
+    for (let i = 0; i < vectors.length; i += batchSize) {
+      await index.upsert({ records: vectors.slice(i, i + batchSize) });
+    }
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(502, `Pinecone upsert failed: ${err?.message || "check PINECONE_INDEX and dimensions (768)."}`);
   }
 }
 
@@ -40,7 +45,12 @@ export async function deleteDocumentVectors(vectorIds) {
   if (!vectorIds?.length || !pineconeReady()) return;
   const index = getIndex();
   const batchSize = 100;
-  for (let i = 0; i < vectorIds.length; i += batchSize) {
-    await index.deleteMany(vectorIds.slice(i, i + batchSize));
+  try {
+    for (let i = 0; i < vectorIds.length; i += batchSize) {
+      await index.deleteMany({ ids: vectorIds.slice(i, i + batchSize) });
+    }
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(502, `Pinecone delete failed: ${err?.message || "could not remove vectors."}`);
   }
 }
