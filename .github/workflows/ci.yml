@@ -41,7 +41,6 @@ jobs:
         run: npm run test:unit
 
       - name: Run Snyk vulnerability scan (Backend)
-        if: ${{ secrets.SNYK_TOKEN != '' }}
         uses: snyk/actions/node@master
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
@@ -76,7 +75,6 @@ jobs:
         run: npm run build
 
       - name: Run Snyk vulnerability scan (Frontend)
-        if: ${{ secrets.SNYK_TOKEN != '' }}
         uses: snyk/actions/node@master
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
