@@ -6,6 +6,7 @@ import asyncHandler from "../utils/asyncHandler.js";
 import HttpError from "../utils/HttpError.js";
 import { escapeRegex, pageParams, visibleProjectFilter } from "../utils/access.js";
 import { logActivity, teamAudience } from "../utils/activity.js";
+import { logAudit } from "../config/logger.js";
 import { PROJECT_STATUSES, projectSchema } from "../validators/schemas.js";
 
 const POP = [{ path: "manager", select: "fullName email avatarUrl" }, { path: "teams", select: "name leader members" }];
@@ -62,6 +63,7 @@ export const createProject = asyncHandler(async (req, res) => {
   const project = await Project.create({ ...data, createdBy: req.user.id });
   const full = await load(project.id);
   await logActivity({ type: "project.created", message: `${req.user.fullName} created the project "${project.name}"`, actor: req.user, recipients: await audience(full), entity: "project", entityId: project.id });
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "project", action: "project.created", message: `${req.user.fullName} created project "${project.name}"`, target: project.name, ip: req.ip });
   res.status(201).json((await withProgress([full]))[0]);
 });
 
@@ -84,6 +86,7 @@ export const updateProject = asyncHandler(async (req, res) => {
     message: changed ? `${req.user.fullName} changed the status of "${project.name}" from ${oldStatus} to ${project.status}` : `${req.user.fullName} updated the project "${project.name}"`,
     actor: req.user, recipients: [...before, ...(await audience(full))], entity: "project", entityId: project.id,
   });
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "project", action: changed ? "project.status_changed" : "project.updated", message: changed ? `${req.user.fullName} changed project "${project.name}" status from ${oldStatus} to ${project.status}` : `${req.user.fullName} updated project "${project.name}"`, target: project.name, ip: req.ip });
   res.json((await withProgress([full]))[0]);
 });
 
@@ -94,5 +97,6 @@ export const deleteProject = asyncHandler(async (req, res) => {
   await Task.updateMany({ project: project._id }, { $set: { project: null } });
   await project.deleteOne();
   await logActivity({ type: "project.updated", message: `${req.user.fullName} deleted the project "${project.name}"`, actor: req.user, recipients: to, entity: "project", entityId: project.id });
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "project", action: "project.deleted", message: `${req.user.fullName} deleted project "${project.name}"`, target: project.name, ip: req.ip });
   res.json({ message: "Project deleted." });
 });

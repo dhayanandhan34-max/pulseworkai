@@ -62,7 +62,10 @@ test("Helmet headers, CORS restriction, Task 8 demo employees, and protected AI 
       ["GET", "/api/dashboard"],
       ["GET", "/api/activities"],
       ["GET", "/api/notifications"],
+      ["GET", "/api/logs"],
+      ["GET", "/api/files"],
       ["POST", "/api/ai/summarize"],
+      ["POST", "/api/document-qa/ask"],
     ]) {
       const res = await fetch(`${baseUrl}${path}`, {
         method,

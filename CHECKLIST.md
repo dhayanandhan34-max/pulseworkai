@@ -86,4 +86,14 @@ Every item from the task list, and where it lives. "Tested" means I ran it again
 | 16 | `GET /api/activities`, `GET /api/notifications`, mark read | `controllers/activityController.js` |
 | 16 | Activity Feed + Notification bell, live updates, sockets close on logout | `ActivityFeed.jsx`, `NotificationBell.jsx`, `context/RealtimeContext.jsx` |
 
+## Tasks 17 and 18 (added)
+| Task | Requirement | Where |
+|---|---|---|
+| 17 | Jest + Supertest + MongoDB Memory Server + Mocked Cloudinary tests for Auth & Admin User CRUD | `pulseworks-backend/jest.config.js`, `pulseworks-backend/__tests__/*` |
+| 17 | Dependency security audit (`npm audit`, `npm audit fix`, documented unresolved advisories) | `pulseworks-backend/SECURITY_AUDIT.md` |
+| 18 | Production deployment config for Vercel + Render + MongoDB Atlas, HTTPS enforcement, CORS, `Secure` + `SameSite=None` cookies, Socket.IO | `PulseWorks-AI/vercel.json`, `pulseworks-backend/render.yaml`, `pulseworks-backend/app.js`, `pulseworks-backend/middleware/auth.js`, `DEPLOYMENT.md` |
+
 **Not run here:** this environment had no internet, so `npm install`, the build and a live MongoDB test were not possible. All files pass a syntax check and all imports were verified. Run the steps in `README.md` and report any error message.
+
+- [x] **Task 19 — CI/CD Pipeline (GitHub Actions + Jest + Snyk):** `.github/workflows/ci.yml` (monorepo + `pulseworks-backend/.github/workflows/ci.yml` + `PulseWorks-AI/.github/workflows/ci.yml`) running Jest, Node unit tests, Vitest, Vite build, and Snyk security scans (`SNYK_TOKEN` secret).
+- [x] **Task 20 — Document Q&A (Pinecone RAG + Tenant Filtering):** PDF upload (`POST /api/files/upload`), listing (`GET /api/files`), deletion (`DELETE /api/files/:id`), and tenant-isolated Pinecone RAG Q&A (`POST /api/document-qa/ask`), plus frontend `Documents` page (`/app/documents`), Jest + Supertest + Vitest tests, and Postman collection endpoints.

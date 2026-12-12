@@ -9,7 +9,7 @@ import { generateText } from "../utils/geminiClient.js";
 import { aiLimits, aiReady } from "../config/gemini.js";
 import { AI_INPUT, AI_OUTPUT, cleanInput, cleanOutput, cleanOutputLine, detectInjection } from "../utils/aiSafety.js";
 import { addTokens, tokenBudget } from "../middleware/aiGuard.js";
-import logger from "../config/logger.js";
+import logger, { logAudit } from "../config/logger.js";
 
 const sha = (s) => crypto.createHash("sha1").update(s).digest("hex");
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -80,6 +80,7 @@ Assigned to: ${safeField(owner?.fullName ?? "nobody", 60)}
   task.aiSummaryHash = hash;
   task.aiSummaryAt = new Date();
   await task.save();
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "ai", action: "ai.task_summary", message: `${req.user.fullName} generated AI summary for task "${task.title}"`, target: task.title, ip: req.ip });
   res.json({ summary: task.aiSummary, generatedAt: task.aiSummaryAt, cached: false, model, task });
 });
 
@@ -191,6 +192,7 @@ ${talk || "(new conversation)"}
 
   // OUTPUT: cleaned and cut before it is sent to the browser
   const { text, model } = await ask(req, { system: CHAT_RULES, prompt, maxOutputTokens: 500 }, { max: AI_OUTPUT.chat });
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "ai", action: "ai.chat", message: `${req.user.fullName} asked AI Assistant`, ip: req.ip });
   res.json({ reply: text, model });
 });
 
@@ -201,6 +203,7 @@ export const describeTask = asyncHandler(async (req, res) => {
   if (title.length < 3) throw new HttpError(400, "Write the task title first.");
   if (detectInjection(title)) throw new HttpError(400, REFUSE);
   const { text, model } = await ask(req, { system: DESCRIBE_RULES, prompt: `<title>${title}</title>`, maxOutputTokens: 200 }, { max: AI_OUTPUT.description, line: true });
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "ai", action: "ai.describe", message: `${req.user.fullName} generated task description with AI for "${title}"`, target: title, ip: req.ip });
   res.json({ description: text, model });
 });
 
@@ -219,5 +222,6 @@ export const summarizeText = asyncHandler(async (req, res) => {
 ${title ? `Title: ${title}\n` : ""}Description: ${description}
 </task>`;
   const { text, model } = await ask(req, { system: SUMMARIZE_TEXT_RULES, prompt, maxOutputTokens: 220 }, { max: AI_OUTPUT.summary, line: true });
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "ai", action: "ai.summarize", message: `${req.user.fullName} used AI Task Auto-Summarizer`, target: title || "Custom task description", ip: req.ip });
   res.json({ summary: text, model });
 });

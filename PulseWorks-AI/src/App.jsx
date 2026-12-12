@@ -16,6 +16,8 @@ import Profile from "@/pages/Profile";
 import Accounts from "@/pages/Accounts";
 import Teams from "@/pages/Teams";
 import Projects from "@/pages/Projects";
+import Logs from "@/pages/Logs";
+import Documents from "@/pages/Documents";
 import { RealtimeProvider } from "@/context/RealtimeContext";
 import ProtectedRoute, { GuestRoute } from "@/components/ProtectedRoute";
 import { AuthProvider } from "@/context/AuthContext";
@@ -58,9 +60,11 @@ export default function App() {
             <Route path="team" element={<Team />} />
             <Route path="teams" element={<Teams />} />
             <Route path="projects" element={<Projects />} />
+            <Route path="documents" element={<Documents />} />
             <Route path="profile" element={<Profile />} />
             <Route element={<ProtectedRoute adminOnly />}>
               <Route path="accounts" element={<Accounts />} />
+              <Route path="logs" element={<Logs />} />
             </Route>
           </Route>
         </Route>

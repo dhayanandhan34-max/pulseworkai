@@ -1,12 +1,19 @@
 import HttpError from "../utils/HttpError.js";
 
 // Only these websites may call the API from a browser.
-const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
-  .split(",").map((o) => o.trim().replace(/\/$/, "")).filter(Boolean);
+export const getAllowedOrigins = () => {
+  const raw = [process.env.CLIENT_URL, process.env.FRONTEND_ORIGIN].filter(Boolean).join(",");
+  const list = (raw || "http://localhost:5173")
+    .split(",")
+    .map((o) => o.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+  return [...new Set(list)];
+};
 
 const corsConfig = {
   origin(origin, callback) {
     // Postman and server-to-server calls send no Origin header, so they are allowed.
+    const allowedOrigins = getAllowedOrigins();
     if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
     callback(new HttpError(403, `CORS blocked: ${origin} is not allowed to use this API.`));
   },

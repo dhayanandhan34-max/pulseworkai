@@ -4,6 +4,7 @@ import asyncHandler from "../utils/asyncHandler.js";
 import HttpError from "../utils/HttpError.js";
 import { AVATAR_LOOK, deleteImage, uploadImage } from "../utils/cloudinaryHelpers.js";
 import { employeeSchema } from "../validators/schemas.js";
+import { logAudit } from "../config/logger.js";
 
 const findEmployee = async (id) => {
   const e = await Employee.findById(id);
@@ -24,6 +25,7 @@ export const createEmployee = asyncHandler(async (req, res) => {
   }
   try { await emp.save(); }
   catch (e) { await deleteImage(emp.photoId); throw e; }
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "user", action: "directory.created", message: `${req.user.fullName} added ${emp.name} to directory`, target: emp.email, ip: req.ip });
   res.status(201).json(emp);
 });
 
@@ -55,6 +57,7 @@ export const updateEmployee = asyncHandler(async (req, res) => {
   }
   await emp.save();
   await deleteImage(oldId);
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "user", action: "directory.updated", message: `${req.user.fullName} updated directory entry for ${emp.name}`, target: emp.email, ip: req.ip });
   res.json(emp);
 });
 
@@ -63,5 +66,6 @@ export const deleteEmployee = asyncHandler(async (req, res) => {
   if (await Task.exists({ assigneeId: emp.id })) throw new HttpError(409, "This person still has tasks. Give those tasks to someone else first.");
   await deleteImage(emp.photoId);
   await emp.deleteOne();
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "user", action: "directory.deleted", message: `${req.user.fullName} removed ${emp.name} from directory`, target: emp.email, ip: req.ip });
   res.json({ message: "Person deleted." });
 });

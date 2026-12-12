@@ -16,6 +16,8 @@ const consoleFormat = printf(({ timestamp: ts, level, message, stack, ...meta })
 
 const fileFormat = combine(timestamp({ format: "YYYY-MM-DD HH:mm:ss" }), errors({ stack: true }), json());
 
+const onlyAudit = winston.format((info) => (info.isAudit ? info : false));
+
 const logger = winston.createLogger({
   level: process.env.LOG_LEVEL || (process.env.NODE_ENV === "test" ? "warn" : "http"),
   defaultMeta: { service: "pulseworks-backend" },
@@ -33,11 +35,33 @@ const logger = winston.createLogger({
       maxsize: 5 * 1024 * 1024,
       maxFiles: 5,
     }),
+    new winston.transports.File({
+      filename: path.join(LOG_DIR, "audit.log"),
+      level: "info",
+      format: combine(onlyAudit(), fileFormat),
+      maxsize: 5 * 1024 * 1024,
+      maxFiles: 5,
+    }),
     new winston.transports.Console({
       silent: process.env.NODE_ENV === "test" && process.env.LOG_CONSOLE !== "true",
       format: combine(colorize(), timestamp({ format: "HH:mm:ss" }), errors({ stack: true }), consoleFormat),
     }),
   ],
 });
+
+// Records a human-readable employee/user action to Winston (logs/audit.log + logs/combined.log).
+export function logAudit({ actor, role, email, action, category = "general", message, target = "", ip = "", level = "info", details = null }) {
+  logger.log(level, message, {
+    isAudit: true,
+    category,
+    action,
+    actorName: actor || "Unknown",
+    actorEmail: email || "",
+    actorRole: role || "unknown",
+    ...(target ? { target } : {}),
+    ...(ip ? { ip } : {}),
+    ...(details ? { details } : {}),
+  });
+}
 
 export default logger;

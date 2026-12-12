@@ -28,6 +28,7 @@ export async function canManageTask(user, task) {
 }
 
 export const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const getTenantId = (user) => String(user?.tenantId || user?.id || "");
 export function pageParams(query, def = 10) {
   const page = Math.max(1, parseInt(query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || def));

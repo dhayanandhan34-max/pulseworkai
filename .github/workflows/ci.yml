@@ -1,0 +1,84 @@
+name: PulseWorks CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  backend-test-and-security:
+    name: Backend Jest Tests & Snyk Scan
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pulseworks-backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: pulseworks-backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Run Jest automated tests
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci-jest-test-secret-key-min-16-chars
+        run: npm test
+
+      - name: Run Node unit tests
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci-jest-test-secret-key-min-16-chars
+        run: npm run test:unit
+
+      - name: Run Snyk vulnerability scan (Backend)
+        if: ${{ secrets.SNYK_TOKEN != '' }}
+        uses: snyk/actions/node@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          args: --file=pulseworks-backend/package.json --severity-threshold=high
+
+  frontend-test-and-security:
+    name: Frontend Tests, Build & Snyk Scan
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: PulseWorks-AI
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: PulseWorks-AI/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run Vitest tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Run Snyk vulnerability scan (Frontend)
+        if: ${{ secrets.SNYK_TOKEN != '' }}
+        uses: snyk/actions/node@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          args: --file=PulseWorks-AI/package.json --severity-threshold=high

@@ -6,6 +6,7 @@ import HttpError from "../utils/HttpError.js";
 import { deleteImage } from "../utils/cloudinaryHelpers.js";
 import { escapeRegex, pageParams } from "../utils/access.js";
 import { adminIds, logActivity } from "../utils/activity.js";
+import { logAudit } from "../config/logger.js";
 import { disconnectUser } from "../socket.js";
 import { ROLES, statusSchema, userCreateSchema, userUpdateSchema } from "../validators/schemas.js";
 
@@ -42,6 +43,7 @@ export const createUser = asyncHandler(async (req, res) => {
   if (await User.exists({ email: data.email })) throw new HttpError(409, "An account with this email already exists.");
   const user = await User.create(data);
   await tell(req.user, user, "user.created", `${req.user.fullName} created the ${user.role} account of ${user.fullName}`);
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "user", action: "user.created", message: `${req.user.fullName} created ${user.role} account for ${user.fullName} (${user.email})`, target: user.email, ip: req.ip });
   res.status(201).json(user);
 });
 
@@ -56,6 +58,7 @@ export const updateUser = asyncHandler(async (req, res) => {
   if (!user.isActive) disconnectUser(user.id);
   const type = wasActive !== user.isActive ? (user.isActive ? "user.activated" : "user.deactivated") : "user.updated";
   await tell(req.user, user, type, `${req.user.fullName} ${type === "user.updated" ? "updated" : user.isActive ? "activated" : "deactivated"} the account of ${user.fullName}`);
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "user", action: type, message: `${req.user.fullName} ${type === "user.updated" ? "updated" : user.isActive ? "activated" : "deactivated"} account of ${user.fullName}`, target: user.email, ip: req.ip });
   res.json(user);
 });
 
@@ -69,6 +72,7 @@ export const setUserStatus = asyncHandler(async (req, res) => {
   await user.save();
   if (!isActive) disconnectUser(user.id);
   await tell(req.user, user, isActive ? "user.activated" : "user.deactivated", `${req.user.fullName} ${isActive ? "activated" : "deactivated"} the account of ${user.fullName}`);
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "user", action: isActive ? "user.activated" : "user.deactivated", message: `${req.user.fullName} ${isActive ? "activated" : "deactivated"} account of ${user.fullName}`, target: user.email, ip: req.ip });
   res.json(user);
 });
 
@@ -82,5 +86,6 @@ export const deleteUser = asyncHandler(async (req, res) => {
   await user.deleteOne();
   disconnectUser(user.id);
   await tell(req.user, user, "user.deleted", `${req.user.fullName} deleted the account of ${user.fullName}`);
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "user", action: "user.deleted", message: `${req.user.fullName} deleted account of ${user.fullName}`, target: user.email, ip: req.ip });
   res.json({ message: "User deleted." });
 });

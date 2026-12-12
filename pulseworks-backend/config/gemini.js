@@ -10,6 +10,10 @@ export const geminiConfig = () => ({
     process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
     ...(process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.1-flash-lite,gemini-3.5-flash").split(","),
   ].map((m) => m.trim()).filter(Boolean).filter((m, i, a) => a.indexOf(m) === i),
+  embeddingModels: [
+    process.env.GEMINI_EMBEDDING_MODEL || "text-embedding-004",
+    "gemini-embedding-001",
+  ].map((m) => m.trim()).filter(Boolean).filter((m, i, a) => a.indexOf(m) === i),
   baseUrl: (process.env.GEMINI_API_BASE || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, ""),
   timeoutMs: Number(process.env.GEMINI_TIMEOUT_MS) || 20000,
 });

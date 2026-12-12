@@ -11,6 +11,7 @@ const userSchema = new mongoose.Schema(
     // Stored as a bcrypt hash. "select: false" means queries do not return it unless asked.
     password: { type: String, required: [true, "Password is required"], select: false },
     role: { type: String, enum: ["admin", "manager", "employee"], default: "employee" },
+    tenantId: { type: String, trim: true, default: "" },
     isActive: { type: Boolean, default: true }, // deactivated users cannot log in
     // Profile picture on Cloudinary (secure_url and public_id)
     avatarUrl: { type: String, default: "" },

@@ -1,0 +1,43 @@
+name: PulseWorks Backend CI/CD
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Jest automated tests
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci-jest-test-secret-key-min-16-chars
+        run: npm test
+
+      - name: Run Node unit tests
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci-jest-test-secret-key-min-16-chars
+        run: npm run test:unit
+
+      - name: Run Snyk security scan
+        if: ${{ secrets.SNYK_TOKEN != '' }}
+        uses: snyk/actions/node@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          args: --severity-threshold=high

@@ -4,6 +4,7 @@ import User from "../models/User.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import HttpError from "../utils/HttpError.js";
 import { logActivity } from "../utils/activity.js";
+import { logAudit } from "../config/logger.js";
 import { deleteTeamRoom, joinTeamRoom, leaveTeamRoom } from "../socket.js";
 import { memberSchema, teamSchema } from "../validators/schemas.js";
 
@@ -41,6 +42,7 @@ export const createTeam = asyncHandler(async (req, res) => {
   if (data.leader) joinTeamRoom(data.leader, team.id);
   const full = await load(team.id);
   await logActivity({ type: "team.updated", message: `${req.user.fullName} created the team "${team.name}"`, actor: req.user, recipients: audience(full), team: team._id, entity: "team", entityId: team.id });
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "team", action: "team.created", message: `${req.user.fullName} created team "${team.name}"`, target: team.name, ip: req.ip });
   res.status(201).json(full);
 });
 
@@ -61,6 +63,7 @@ export const updateTeam = asyncHandler(async (req, res) => {
   const full = await load(team.id);
   if (data.leader) joinTeamRoom(data.leader, team.id);
   await logActivity({ type: "team.updated", message: `${req.user.fullName} updated the team "${team.name}"`, actor: req.user, recipients: [...before, ...audience(full)], team: team._id, entity: "team", entityId: team.id });
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "team", action: "team.updated", message: `${req.user.fullName} updated team "${team.name}"`, target: team.name, ip: req.ip });
   res.json(full);
 });
 
@@ -75,6 +78,7 @@ export const addMember = asyncHandler(async (req, res) => {
   const full = await load(team.id);
   const added = full.members.find((m) => str(m) === userId);
   await logActivity({ type: "team.member_added", message: `${req.user.fullName} added ${added?.fullName ?? "someone"} to the team "${team.name}"`, actor: req.user, recipients: audience(full), team: team._id, entity: "team", entityId: team.id });
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "team", action: "team.member_added", message: `${req.user.fullName} added ${added?.fullName ?? "someone"} to team "${team.name}"`, target: team.name, ip: req.ip });
   res.status(201).json(full);
 });
 
@@ -89,6 +93,7 @@ export const removeMember = asyncHandler(async (req, res) => {
   leaveTeamRoom(userId, team.id);
   const full = await load(team.id);
   await logActivity({ type: "team.member_removed", message: `${req.user.fullName} removed ${gone.fullName} from the team "${team.name}"`, actor: req.user, recipients: before, team: team._id, entity: "team", entityId: team.id });
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "team", action: "team.member_removed", message: `${req.user.fullName} removed ${gone.fullName} from team "${team.name}"`, target: team.name, ip: req.ip });
   res.json(full);
 });
 
@@ -100,5 +105,6 @@ export const deleteTeam = asyncHandler(async (req, res) => {
   await team.deleteOne();
   deleteTeamRoom(team.id);
   await logActivity({ type: "team.updated", message: `${req.user.fullName} deleted the team "${team.name}"`, actor: req.user, recipients: before, entity: "team", entityId: team.id });
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "team", action: "team.deleted", message: `${req.user.fullName} deleted team "${team.name}"`, target: team.name, ip: req.ip });
   res.json({ message: "Team deleted." });
 });

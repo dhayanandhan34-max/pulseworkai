@@ -10,13 +10,17 @@ export const signToken = (user) =>
   jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
 
 // Cookie options for the login cookie (HttpOnly = JavaScript in the browser cannot read it)
-export const cookieOptions = () => ({
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",          // https only in production
-  sameSite: process.env.COOKIE_SAMESITE || "lax",          // use "none" (with https) when the website and API are on different domains
-  maxAge: 7 * DAY,
-  path: "/",
-});
+export const cookieOptions = () => {
+  const isProd = process.env.NODE_ENV === "production";
+  const sameSite = process.env.COOKIE_SAMESITE || (isProd ? "none" : "lax");
+  return {
+    httpOnly: true,
+    secure: isProd || sameSite === "none", // https required for cross-site Vercel <-> Render cookies
+    sameSite,
+    maxAge: 7 * DAY,
+    path: "/",
+  };
+};
 export const setAuthCookie = (res, user) => res.cookie(COOKIE_NAME, signToken(user), cookieOptions());
 export const clearAuthCookie = (res) => res.clearCookie(COOKIE_NAME, { ...cookieOptions(), maxAge: undefined });
 

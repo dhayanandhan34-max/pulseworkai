@@ -19,7 +19,8 @@ const linksFor = (role) => [
   ...(role !== "employee" ? [{ to: "/app/tasks/new", label: "Add task" }] : []),
   { to: "/app/teams", label: "Teams" },
   { to: "/app/team", label: "Directory" },
-  ...(role === "admin" ? [{ to: "/app/accounts", label: "Accounts" }] : []),
+  { to: "/app/documents", label: "Documents" },
+  ...(role === "admin" ? [{ to: "/app/accounts", label: "Accounts" }, { to: "/app/logs", label: "Logs" }] : []),
 ];
 
 export default function AppLayout() {

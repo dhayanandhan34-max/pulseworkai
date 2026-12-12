@@ -19,3 +19,17 @@ const multerInstance = multer({
 
 // The picture must be sent in a form field called "image".
 export const uploadImage = multerInstance.single("image");
+
+// PDF upload for Task 20 Document Q&A (memoryStorage, max 10 MB, PDF only, field name "file").
+const pdfInstance = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    const extOk = path.extname(file.originalname).toLowerCase() === ".pdf";
+    const mimeOk = file.mimetype === "application/pdf";
+    if (extOk && mimeOk) return cb(null, true);
+    cb(new HttpError(400, "Only PDF documents (.pdf) are allowed."));
+  },
+});
+
+export const uploadPdf = pdfInstance.single("file");

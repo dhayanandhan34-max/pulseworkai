@@ -52,3 +52,57 @@ export async function generateText({ system, prompt, maxOutputTokens = 400 }) {
   }
   throw lastError;
 }
+
+// Generates a vector embedding for a single text string via Gemini embedContent.
+export async function embedText(text) {
+  if (!aiReady()) throw new HttpError(503, "AI is not set up yet. Ask the admin to add the Gemini key.");
+  const { apiKey, embeddingModels, baseUrl, timeoutMs } = geminiConfig();
+  let lastError = new HttpError(502, "Could not generate text embeddings.");
+
+  for (const model of embeddingModels) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let res;
+    try {
+      res = await fetch(`${baseUrl}/models/${encodeURIComponent(model)}:embedContent`, {
+        method: "POST",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          model: `models/${model}`,
+          content: { parts: [{ text: String(text || "").slice(0, 4000) }] },
+        }),
+      });
+    } catch (e) {
+      clearTimeout(timer);
+      lastError = new HttpError(504, e.name === "AbortError" ? "Embedding request timed out." : "Could not reach embedding service.");
+      continue;
+    }
+    clearTimeout(timer);
+
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const values = data.embedding?.values;
+      if (Array.isArray(values) && values.length > 0) return { values, model };
+      lastError = new HttpError(502, "Embedding service returned an empty vector.");
+      continue;
+    }
+
+    const detail = (await res.text().catch(() => "")).slice(0, 200);
+    logger.warn(`Gemini embed ${model} answered ${res.status}`, { model, status: res.status, detail });
+    if (res.status === 404) { lastError = new HttpError(502, "Embedding model name is not available."); continue; }
+    if (res.status === 401 || res.status === 403) throw new HttpError(502, "The AI key is not valid or not allowed.");
+    if (res.status === 429 || res.status === 503) { lastError = new HttpError(503, "Embedding service is busy. Please try again."); continue; }
+    throw new HttpError(502, "Embedding service rejected the request.");
+  }
+  throw lastError;
+}
+
+export async function embedBatch(texts) {
+  const out = [];
+  for (const t of texts) {
+    const { values } = await embedText(t);
+    out.push(values);
+  }
+  return out;
+}

@@ -6,6 +6,7 @@ import HttpError from "../utils/HttpError.js";
 import { PICTURE_LOOK, deleteImage, uploadImage } from "../utils/cloudinaryHelpers.js";
 import { canManageTask, escapeRegex, pageParams, visibleTaskFilter } from "../utils/access.js";
 import { logActivity, teamAudience } from "../utils/activity.js";
+import { logAudit } from "../config/logger.js";
 import { PRIORITIES, STATUSES, commentSchema, taskSchema } from "../validators/schemas.js";
 import Team from "../models/Team.js";
 import mongoose from "mongoose";
@@ -92,6 +93,7 @@ export const createTask = asyncHandler(async (req, res) => {
   try { await task.save(); }
   catch (e) { await deleteImage(task.attachmentId); throw e; }
   await logActivity({ type: "task.created", message: `${req.user.fullName} assigned you the task "${task.title}"`, actor: req.user, recipients: [str(task.assigneeId)], entity: "task", entityId: task.id });
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "task", action: "task.created", message: `${req.user.fullName} created task "${task.title}"`, target: task.title, ip: req.ip });
   res.status(201).json(task);
 });
 
@@ -147,6 +149,7 @@ export const updateTask = asyncHandler(async (req, res) => {
     const to = (await interested(task)).filter((id) => id !== str(task.assigneeId) || str(task.assigneeId) === before.assignee);
     await logActivity({ type, message: `${who} changed ${changes.join(", ")} of "${task.title}"`, actor: req.user, recipients: to, entity: "task", entityId: task.id });
   }
+  logAudit({ actor: who, email: req.user.email, role: req.user.role, category: "task", action: "task.updated", message: `${who} updated task "${task.title}"${changes.length ? ` (${changes.join(", ")})` : ""}`, target: task.title, ip: req.ip });
   res.json(task);
 });
 
@@ -157,6 +160,7 @@ export const addComment = asyncHandler(async (req, res) => {
   task.comments.push({ user: req.user.id, userName: req.user.fullName, text });
   await task.save();
   await logActivity({ type: "task.comment", message: `${req.user.fullName} commented on "${task.title}"`, actor: req.user, recipients: await interested(task), entity: "task", entityId: task.id });
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "task", action: "task.comment", message: `${req.user.fullName} commented on task "${task.title}"`, target: task.title, ip: req.ip });
   res.status(201).json(task);
 });
 
@@ -167,5 +171,6 @@ export const deleteTask = asyncHandler(async (req, res) => {
   await deleteImage(task.attachmentId);
   await task.deleteOne();
   await logActivity({ type: "task.deleted", message: `${req.user.fullName} deleted the task "${task.title}"`, actor: req.user, recipients: await interested(task), entity: "task", entityId: task.id });
+  logAudit({ actor: req.user.fullName, email: req.user.email, role: req.user.role, category: "task", action: "task.deleted", message: `${req.user.fullName} deleted task "${task.title}"`, target: task.title, ip: req.ip });
   res.json({ message: "Task deleted." });
 });
