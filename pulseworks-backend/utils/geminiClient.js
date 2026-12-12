@@ -98,11 +98,14 @@ export async function embedText(text) {
   throw lastError;
 }
 
-export async function embedBatch(texts) {
-  const out = [];
-  for (const t of texts) {
-    const { values } = await embedText(t);
-    out.push(values);
+export async function embedBatch(texts, concurrency = 8) {
+  const out = new Array(texts.length);
+  for (let i = 0; i < texts.length; i += concurrency) {
+    const slice = texts.slice(i, i + concurrency);
+    const results = await Promise.all(slice.map((t) => embedText(t)));
+    for (let j = 0; j < results.length; j += 1) {
+      out[i + j] = results[j].values;
+    }
   }
   return out;
 }

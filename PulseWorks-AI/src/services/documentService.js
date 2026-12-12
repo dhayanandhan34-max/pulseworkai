@@ -8,6 +8,7 @@ export const uploadDocument = (file) => {
   return db
     .post("/files/upload", form, {
       headers: { "Content-Type": "multipart/form-data" },
+      timeout: 120000,
     })
     .then((r) => r.data);
 };
@@ -17,8 +18,12 @@ export const deleteDocument = (id) =>
 
 export const askDocumentQuestion = (question, documentId = "") =>
   db
-    .post("/document-qa/ask", {
-      question,
-      ...(documentId ? { documentId } : {}),
-    })
+    .post(
+      "/document-qa/ask",
+      {
+        question,
+        ...(documentId ? { documentId } : {}),
+      },
+      { timeout: 60000 }
+    )
     .then((r) => r.data);

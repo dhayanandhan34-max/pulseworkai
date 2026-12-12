@@ -17,7 +17,11 @@ db.interceptors.response.use(
     }
     err.friendlyMessage =
       err.response?.data?.message ||
-      (err.response ? "Something went wrong on the server. Please try again." : "Can't reach the server. Is the backend running?");
+      (err.code === "ECONNABORTED"
+        ? "The request timed out. Please try again."
+        : err.response
+        ? "Something went wrong on the server. Please try again."
+        : "Can't reach the server. Is the backend running?");
     return Promise.reject(err);
   }
 );
