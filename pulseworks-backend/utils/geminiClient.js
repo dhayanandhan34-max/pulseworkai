@@ -71,6 +71,7 @@ export async function embedText(text) {
         body: JSON.stringify({
           model: `models/${model}`,
           content: { parts: [{ text: String(text || "").slice(0, 4000) }] },
+          outputDimensionality: 768,
         }),
       });
     } catch (e) {
@@ -98,14 +99,65 @@ export async function embedText(text) {
   throw lastError;
 }
 
-export async function embedBatch(texts, concurrency = 8) {
-  const out = new Array(texts.length);
-  for (let i = 0; i < texts.length; i += concurrency) {
-    const slice = texts.slice(i, i + concurrency);
-    const results = await Promise.all(slice.map((t) => embedText(t)));
-    for (let j = 0; j < results.length; j += 1) {
-      out[i + j] = results[j].values;
+// Embeds many chunks in a single Gemini batchEmbedContents call (up to 100 per request) to avoid 429 rate limits.
+export async function embedBatch(texts) {
+  if (!Array.isArray(texts) || texts.length === 0) return [];
+  if (!aiReady()) throw new HttpError(503, "AI is not set up yet. Ask the admin to add the Gemini key.");
+
+  const { apiKey, embeddingModels, baseUrl, timeoutMs } = geminiConfig();
+  const out = [];
+
+  for (let i = 0; i < texts.length; i += 100) {
+    const slice = texts.slice(i, i + 100);
+    let batchDone = false;
+    let lastError = new HttpError(502, "Could not generate text embeddings.");
+
+    for (const model of embeddingModels) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      let res;
+      try {
+        res = await fetch(`${baseUrl}/models/${encodeURIComponent(model)}:batchEmbedContents`, {
+          method: "POST",
+          signal: controller.signal,
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify({
+            requests: slice.map((t) => ({
+              model: `models/${model}`,
+              content: { parts: [{ text: String(t || "").slice(0, 4000) }] },
+              outputDimensionality: 768,
+            })),
+          }),
+        });
+      } catch (e) {
+        clearTimeout(timer);
+        lastError = new HttpError(504, e.name === "AbortError" ? "Embedding request timed out." : "Could not reach embedding service.");
+        continue;
+      }
+      clearTimeout(timer);
+
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        const embeddings = Array.isArray(data.embeddings) ? data.embeddings.map((e) => e?.values) : [];
+        if (embeddings.length === slice.length && embeddings.every((v) => Array.isArray(v) && v.length > 0)) {
+          out.push(...embeddings);
+          batchDone = true;
+          break;
+        }
+        lastError = new HttpError(502, "Embedding service returned incomplete vectors.");
+        continue;
+      }
+
+      const detail = (await res.text().catch(() => "")).slice(0, 200);
+      logger.warn(`Gemini batchEmbed ${model} answered ${res.status}`, { model, status: res.status, detail });
+      if (res.status === 404) { lastError = new HttpError(502, "Embedding model name is not available."); continue; }
+      if (res.status === 401 || res.status === 403) throw new HttpError(502, "The AI key is not valid or not allowed.");
+      if (res.status === 429 || res.status === 503) { lastError = new HttpError(503, "Embedding service is busy. Please try again."); continue; }
+      throw new HttpError(502, "Embedding service rejected the request.");
     }
+
+    if (!batchDone) throw lastError;
   }
+
   return out;
 }
